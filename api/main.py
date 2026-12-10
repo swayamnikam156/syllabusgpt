@@ -35,6 +35,7 @@ def ask(body: Question, user: str = Depends(current_user)):
               f"NOTES:\n{context}\n\nQUESTION: {body.question}\nSTYLE: {body.style}")
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
+    db.table("history").insert({"user_id": user, "question": body.question, "answer": reply.text}).execute()
     return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources}
 
 @app.post("/upload")
@@ -89,3 +90,8 @@ def hint(body: Help, user: str = Depends(current_user)):
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
     return {"answer": reply.text, "sources": sources}
+@app.get("/history")
+def history(user: str = Depends(current_user)):
+    rows = (db.table("history").select("id,question,answer").eq("user_id", user)
+            .order("id", desc=True).limit(30).execute().data)
+    return {"items": rows}
