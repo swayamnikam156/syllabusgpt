@@ -34,7 +34,7 @@ export default function Quiz() {
   async function mark(i: number) {
     const { question, model_answer, answer = "" } = items[i];
     change(i, { result: "Marking..." });
-    const data = await post("/mark", { question, model_answer, answer });
+    const data = await post("/mark", { topic, question, model_answer, answer });
     change(i, { result: data
       ? `${data.score}/2. ${data.feedback} Model answer: ${model_answer}` : "Try again." });
   }

@@ -11,6 +11,7 @@ class Topic(BaseModel):
     topic: str
 
 class Attempt(BaseModel):
+    topic: str = ""
     question: str
     model_answer: str
     answer: str
@@ -39,6 +40,18 @@ def quiz(body: Topic, x_app_password: str = Header("")):
 @router.post("/mark")
 def mark(body: Attempt, x_app_password: str = Header("")):
     check(x_app_password)
-    return ask_json(
+    result = ask_json(
         'Mark the student answer out of 2 against the model answer. Return JSON with keys '
         f'"score" (0, 1 or 2) and "feedback" (one sentence).\n{body.model_dump_json()}')
+    db.table("attempts").insert({"topic": body.topic.strip().lower(),
+                                 "score": int(result["score"])}).execute()
+    return result
+
+@router.get("/progress")
+def progress(x_app_password: str = Header("")):
+    check(x_app_password)
+    scores = {}
+    for row in db.table("attempts").select("topic,score").execute().data:
+        scores.setdefault(row["topic"], []).append(row["score"])
+    topics = [{"topic": t, "percent": round(50 * sum(s) / len(s))} for t, s in scores.items()]
+    return {"topics": sorted(topics, key=lambda x: x["percent"])}
