@@ -19,13 +19,18 @@ def current_user(authorization: str = Header("")):
     except Exception:
         raise HTTPException(401, "Please log in")
 
+def limited(user: str = Depends(current_user)):
+    if not db.rpc("use_quota", {"owner": user, "max_use": 20}).execute().data:
+        raise HTTPException(429, "Daily limit reached")
+    return user
+
 class Question(BaseModel):
     file: str = ""
     style: str = ""
     question: str
 
 @app.post("/ask")
-def ask(body: Question, user: str = Depends(current_user)):
+def ask(body: Question, user: str = Depends(limited)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
                                    "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
@@ -41,7 +46,7 @@ def ask(body: Question, user: str = Depends(current_user)):
     return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources}
 
 @app.post("/upload")
-def upload(file: UploadFile, user: str = Depends(current_user)):
+def upload(file: UploadFile, user: str = Depends(limited)):
     data = file.file.read(5_000_001)
     if len(data) > 5_000_000:
         raise HTTPException(413, "File must be under 5 MB")
@@ -78,7 +83,7 @@ class Help(BaseModel):
     draft: str = ""
 
 @app.post("/hint")
-def hint(body: Help, user: str = Depends(current_user)):
+def hint(body: Help, user: str = Depends(limited)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
                                    "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
@@ -97,4 +102,5 @@ def history(user: str = Depends(current_user)):
     rows = (db.table("history").select("id,question,answer").eq("user_id", user)
             .order("id", desc=True).limit(30).execute().data)
     return {"items": rows}
+
 

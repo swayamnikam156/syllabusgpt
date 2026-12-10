@@ -1,8 +1,8 @@
-import json, os
+﻿import json, os
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from common import db, embed
-from main import ai, current_user
+from main import ai, current_user, limited
 
 router = APIRouter()
 
@@ -22,7 +22,7 @@ def ask_json(prompt):
     return json.loads(reply.text)
 
 @router.post("/quiz")
-def quiz(body: Topic, user: str = Depends(current_user)):
+def quiz(body: Topic, user: str = Depends(limited)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.topic])[0],
                                    "match_count": 6, "owner": user}).execute().data
     if not rows:
@@ -34,7 +34,7 @@ def quiz(body: Topic, user: str = Depends(current_user)):
         f'with keys "question" and "model_answer".\nTOPIC: {body.topic}\nNOTES:\n{notes}')}
 
 @router.post("/mark")
-def mark(body: Attempt, user: str = Depends(current_user)):
+def mark(body: Attempt, user: str = Depends(limited)):
     result = ask_json(
         'Mark the student answer out of 2 against the model answer. Return JSON with keys '
         f'"score" (0, 1 or 2) and "feedback" (one sentence).\n{body.model_dump_json()}')
