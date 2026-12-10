@@ -6,6 +6,7 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 
 export default function Home() {
   const [password, setPassword] = useState("");
+  const [answer, setAnswer] = useState("");
   const [question, setQuestion] = useState("");
   const [file, setFile] = useState("");
   const [files, setFiles] = useState<string[]>([]);
@@ -18,7 +19,7 @@ export default function Home() {
     })();
   }, [answer]);
   const [style, setStyle] = useState("Short, 2 to 3 marks");
-  const [answer, setAnswer] = useState("");
+  
   const [sources, setSources] = useState<string[]>([]);
 
   async function ask() {
@@ -65,6 +66,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 
