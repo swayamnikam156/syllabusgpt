@@ -104,3 +104,8 @@ def history(user: str = Depends(current_user)):
     return {"items": rows}
 
 
+
+@app.delete("/account")
+def delete_account(user: str = Depends(current_user)):
+    db.auth.admin.delete_user(user)
+    return {"ok": True}

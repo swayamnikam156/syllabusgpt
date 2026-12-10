@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
@@ -26,6 +26,19 @@ export default function Login() {
     setMessage("");
   }
 
+  async function deleteAccount() {
+    if (!window.confirm("Delete your account and all your data? This cannot be undone.")) return;
+    const { data } = await supabase.auth.getSession();
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/account`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${data.session?.access_token}` },
+    }).catch(() => null);
+    if (!res?.ok) return setMessage("Could not delete the account.");
+    await supabase.auth.signOut({ scope: "local" });
+    setUser("");
+    setMessage("Account deleted.");
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
     setUser("");
@@ -40,6 +53,7 @@ export default function Login() {
         <>
           <p>Signed in as {user}</p>
           <button className={button} onClick={signOut}>Log out</button>
+          <button className="underline" onClick={deleteAccount}>Delete my account</button>
         </>
       ) : (
         <>
