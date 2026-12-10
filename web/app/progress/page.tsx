@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
 
+type Topic = { topic: string; percent: number };
+
 export default function Progress() {
   const [password, setPassword] = useState("");
-  const [topics, setTopics] = useState<{ topic: string; percent: number }[]>([]);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [exam, setExam] = useState("");
   const [message, setMessage] = useState("");
 
   async function load() {
@@ -16,6 +19,15 @@ export default function Progress() {
     setTopics(data.topics);
     setMessage(data.topics.length ? "Weakest topics first" : "Take a quiz first.");
   }
+
+  const days = exam ? Math.ceil((new Date(exam).getTime() - Date.now()) / 86400000) : 0;
+  const queue = topics.flatMap((t) => (t.percent < 60 ? [t, t] : [t]));
+  const plan = queue.length
+    ? Array.from({ length: Math.max(0, Math.min(days, 14)) }, (_, i) => ({
+        date: new Date(Date.now() + i * 86400000).toDateString(),
+        topic: queue[i % queue.length].topic,
+      }))
+    : [];
 
   const box = "border-2 border-gray-500 rounded-lg p-3";
   return (
@@ -31,6 +43,11 @@ export default function Progress() {
           <progress className="w-full" max={100} value={t.percent} />
         </div>
       ))}
+      <label className={box}>Exam date:{" "}
+        <input type="date" value={exam} onChange={(e) => setExam(e.target.value)} />
+      </label>
+      {days > 0 && <p className="font-bold">{days} days left</p>}
+      {plan.map((p) => <p key={p.date}>{p.date}: revise {p.topic}</p>)}
     </main>
   );
 }
