@@ -50,3 +50,5 @@ def upload(file: UploadFile, x_app_password: str = Header("")):
                 {"file_name": file.filename, "page": number, "content": t, "embedding": v}
                 for t, v in zip(parts, embed(parts))]).execute()
     return {"ok": True}
+from quiz import router
+app.include_router(router)
