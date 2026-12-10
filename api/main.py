@@ -31,7 +31,7 @@ class Question(BaseModel):
 
 @app.post("/ask")
 def ask(body: Question, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
+    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
                                    "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
@@ -84,7 +84,7 @@ class Help(BaseModel):
 
 @app.post("/hint")
 def hint(body: Help, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
+    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
                                    "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
@@ -109,4 +109,5 @@ def history(user: str = Depends(current_user)):
 def delete_account(user: str = Depends(current_user)):
     db.auth.admin.delete_user(user)
     return {"ok": True}
+
 
