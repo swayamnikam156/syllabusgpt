@@ -1,5 +1,6 @@
 import os
-from fastapi import FastAPI, Header, HTTPException
+import pymupdf
+from fastapi import FastAPI, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from pydantic import BaseModel
@@ -14,10 +15,13 @@ ai = genai.Client()
 class Question(BaseModel):
     question: str
 
+def check(password):
+    if password != os.environ["APP_PASSWORD"]:
+        raise HTTPException(401, "Wrong password")
+
 @app.post("/ask")
 def ask(body: Question, x_app_password: str = Header("")):
-    if x_app_password != os.environ["APP_PASSWORD"]:
-        raise HTTPException(401, "Wrong password")
+    check(x_app_password)
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
                                    "match_count": 6}).execute().data
     if not rows:
@@ -30,3 +34,19 @@ def ask(body: Question, x_app_password: str = Header("")):
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
     return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources}
+
+@app.post("/upload")
+def upload(file: UploadFile, x_app_password: str = Header("")):
+    check(x_app_password)
+    data = file.file.read(5_000_001)
+    if len(data) > 5_000_000:
+        raise HTTPException(413, "PDF must be under 5 MB")
+    db.table("chunks").delete().eq("file_name", file.filename).execute()
+    for number, page in enumerate(pymupdf.open(stream=data, filetype="pdf"), 1):
+        words = page.get_text().split()
+        parts = [" ".join(words[i:i + 180]) for i in range(0, len(words), 150)]
+        if parts:
+            db.table("chunks").insert([
+                {"file_name": file.filename, "page": number, "content": t, "embedding": v}
+                for t, v in zip(parts, embed(parts))]).execute()
+    return {"ok": True}
