@@ -1,12 +1,22 @@
 ﻿"use client";
 import { bearer } from "@/lib/auth";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 export default function Home() {
   const [password, setPassword] = useState("");
   const [question, setQuestion] = useState("");
+  const [file, setFile] = useState("");
+  const [files, setFiles] = useState<string[]>([]);
+
+  useEffect(() => {
+    (async () => {
+      const res = await fetch(`${API}/files`, { headers: { Authorization: await bearer() } })
+        .catch(() => null);
+      if (res?.ok) setFiles((await res.json()).files);
+    })();
+  }, [answer]);
   const [style, setStyle] = useState("Short, 2 to 3 marks");
   const [answer, setAnswer] = useState("");
   const [sources, setSources] = useState<string[]>([]);
@@ -17,7 +27,7 @@ export default function Home() {
     const res = await fetch(`${API}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: await bearer() },
-      body: JSON.stringify({ question, style }),
+      body: JSON.stringify({ question, style, file }),
     }).catch(() => null);
     if (!res?.ok) return setAnswer(`Could not get an answer (${res?.status ?? "no connection"}).`);
     const data = await res.json();
@@ -46,6 +56,7 @@ export default function Home() {
         <input type="file" accept=".pdf,.docx,.pptx,.txt,.png,.jpg,.jpeg" onChange={(e) => upload(e.target.files?.[0])} />
       </label>
       <select className={box} aria-label="Answer style" value={style} onChange={(e) => setStyle(e.target.value)}><option>Short, 2 to 3 marks</option><option>Standard, 5 marks</option><option>Long, 10 marks</option><option>Simple explanation</option></select>
+      <select className={box} aria-label="File" value={file} onChange={(e) => setFile(e.target.value)}><option value="">All my files</option>{files.map((f) => <option key={f}>{f}</option>)}</select>
       <input className={box} placeholder="Ask your notes"
         value={question} onChange={(e) => setQuestion(e.target.value)} />
       <button className={`${box} bg-yellow-300 text-black font-bold`} onClick={ask}>Ask</button>
@@ -54,6 +65,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 

@@ -20,13 +20,14 @@ def current_user(authorization: str = Header("")):
         raise HTTPException(401, "Please log in")
 
 class Question(BaseModel):
+    file: str = ""
     style: str = ""
     question: str
 
 @app.post("/ask")
 def ask(body: Question, user: str = Depends(current_user)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user}).execute().data
+                                   "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
     context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
@@ -79,7 +80,7 @@ class Help(BaseModel):
 @app.post("/hint")
 def hint(body: Help, user: str = Depends(current_user)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user}).execute().data
+                                   "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
     context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
@@ -96,3 +97,4 @@ def history(user: str = Depends(current_user)):
     rows = (db.table("history").select("id,question,answer").eq("user_id", user)
             .order("id", desc=True).limit(30).execute().data)
     return {"items": rows}
+
