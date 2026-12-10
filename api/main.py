@@ -70,3 +70,22 @@ def files(user: str = Depends(current_user)):
 def delete_file(name: str, user: str = Depends(current_user)):
     db.table("chunks").delete().eq("user_id", user).eq("file_name", name).execute()
     return {"ok": True}
+class Help(BaseModel):
+    question: str
+    draft: str = ""
+
+@app.post("/hint")
+def hint(body: Help, user: str = Depends(current_user)):
+    rows = db.rpc("match_chunks", {"query_embedding": embed([body.question])[0],
+                                   "match_count": 6, "owner": user}).execute().data
+    if not rows:
+        return {"answer": NOT_FOUND, "sources": []}
+    context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
+    task = ("List missing points and claims the notes do not support. Do not rewrite the draft."
+            if body.draft.strip() else
+            "Give 3 to 5 step-by-step hints. Never write the final answer.")
+    prompt = (f"Use only the notes below. Cite note numbers like [1]. {task}\n\n"
+              f"NOTES:\n{context}\n\nQUESTION: {body.question}\nDRAFT: {body.draft}")
+    reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
+    sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
+    return {"answer": reply.text, "sources": sources}
