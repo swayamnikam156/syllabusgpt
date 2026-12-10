@@ -1,4 +1,4 @@
-import os
+﻿import os
 import pymupdf
 from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +19,7 @@ def current_user(authorization: str = Header("")):
         raise HTTPException(401, "Please log in")
 
 class Question(BaseModel):
+    style: str = ""
     question: str
 
 @app.post("/ask")
@@ -31,7 +32,7 @@ def ask(body: Question, user: str = Depends(current_user)):
     prompt = ("Use ONLY the notes below, never your own knowledge. "
               f"If they do not contain the answer, reply with only: {NOT_FOUND}\n"
               "Otherwise answer in exam style and cite the note number like [1].\n\n"
-              f"NOTES:\n{context}\n\nQUESTION: {body.question}")
+              f"NOTES:\n{context}\n\nQUESTION: {body.question}\nSTYLE: {body.style}")
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
     return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources}

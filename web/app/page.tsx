@@ -7,6 +7,7 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 export default function Home() {
   const [password, setPassword] = useState("");
   const [question, setQuestion] = useState("");
+  const [style, setStyle] = useState("Short, 2 to 3 marks");
   const [answer, setAnswer] = useState("");
   const [sources, setSources] = useState<string[]>([]);
 
@@ -16,7 +17,7 @@ export default function Home() {
     const res = await fetch(`${API}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: await bearer() },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ question, style }),
     }).catch(() => null);
     if (!res?.ok) return setAnswer(`Could not get an answer (${res?.status ?? "no connection"}).`);
     const data = await res.json();
@@ -44,6 +45,7 @@ export default function Home() {
       <label className={box}>Upload a PDF:{" "}
         <input type="file" accept=".pdf" onChange={(e) => upload(e.target.files?.[0])} />
       </label>
+      <select className={box} aria-label="Answer style" value={style} onChange={(e) => setStyle(e.target.value)}><option>Short, 2 to 3 marks</option><option>Standard, 5 marks</option><option>Long, 10 marks</option><option>Simple explanation</option></select>
       <input className={box} placeholder="Ask your notes"
         value={question} onChange={(e) => setQuestion(e.target.value)} />
       <button className={`${box} bg-yellow-300 text-black font-bold`} onClick={ask}>Ask</button>
@@ -52,3 +54,4 @@ export default function Home() {
     </main>
   );
 }
+
