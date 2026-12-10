@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from pydantic import BaseModel
 from common import db, embed
+from readers import read_pages
 
 NOT_FOUND = "I could not find this in your material."
 app = FastAPI()
@@ -42,10 +43,10 @@ def ask(body: Question, user: str = Depends(current_user)):
 def upload(file: UploadFile, user: str = Depends(current_user)):
     data = file.file.read(5_000_001)
     if len(data) > 5_000_000:
-        raise HTTPException(413, "PDF must be under 5 MB")
+        raise HTTPException(413, "File must be under 5 MB")
     db.table("chunks").delete().eq("user_id", user).eq("file_name", file.filename).execute()
-    for number, page in enumerate(pymupdf.open(stream=data, filetype="pdf"), 1):
-        words = page.get_text().split()
+    for number, page in read_pages(data, file.filename):
+        words = page.split()
         parts = [" ".join(words[i:i + 180]) for i in range(0, len(words), 150)]
         if parts:
             db.table("chunks").insert([
