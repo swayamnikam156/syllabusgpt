@@ -21,6 +21,7 @@ export default function Home() {
   const [style, setStyle] = useState("Short, 2 to 3 marks");
   
   const [sources, setSources] = useState<string[]>([]);
+  const [texts, setTexts] = useState<string[]>([]);
 
   async function ask() {
     setAnswer("Searching your notes...");
@@ -33,7 +34,7 @@ export default function Home() {
     if (!res?.ok) return setAnswer(`Could not get an answer (${res?.status ?? "no connection"}).`);
     const data = await res.json();
     setAnswer(data.answer);
-    setSources(data.sources);
+    setSources(data.sources); setTexts(data.texts ?? []);
   }
 
   async function upload(file?: File) {
@@ -62,10 +63,11 @@ export default function Home() {
         value={question} onChange={(e) => setQuestion(e.target.value)} />
       <button className={`${box} bg-yellow-300 text-black font-bold`} onClick={ask}>Ask</button>
       <p className="whitespace-pre-wrap">{answer}</p>
-      {sources.map((s) => <p key={s} className="text-sm">{s}</p>)}
+      {sources.map((s, i) => <details key={s + i} className="text-sm"><summary>{s}</summary><p className="p-3">{texts[i]}</p></details>)}
     </main>
   );
 }
+
 
 
 

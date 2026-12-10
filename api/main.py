@@ -43,7 +43,7 @@ def ask(body: Question, user: str = Depends(limited)):
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
     db.table("history").insert({"user_id": user, "question": body.question, "answer": reply.text}).execute()
-    return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources}
+    return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources, "texts": [r["content"] for r in rows]}
 
 @app.post("/upload")
 def upload(file: UploadFile, user: str = Depends(limited)):
@@ -109,3 +109,4 @@ def history(user: str = Depends(current_user)):
 def delete_account(user: str = Depends(current_user)):
     db.auth.admin.delete_user(user)
     return {"ok": True}
+
