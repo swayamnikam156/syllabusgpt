@@ -43,7 +43,7 @@ export default function Home() {
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">SyllabusGPT</h1>
       <label className={box}>Upload a file:{" "}
-        <input type="file" accept=".pdf,.docx,.pptx,.txt" onChange={(e) => upload(e.target.files?.[0])} />
+        <input type="file" accept=".pdf,.docx,.pptx,.txt,.png,.jpg,.jpeg" onChange={(e) => upload(e.target.files?.[0])} />
       </label>
       <select className={box} aria-label="Answer style" value={style} onChange={(e) => setStyle(e.target.value)}><option>Short, 2 to 3 marks</option><option>Standard, 5 marks</option><option>Long, 10 marks</option><option>Simple explanation</option></select>
       <input className={box} placeholder="Ask your notes"
@@ -54,5 +54,6 @@ export default function Home() {
     </main>
   );
 }
+
 
 
