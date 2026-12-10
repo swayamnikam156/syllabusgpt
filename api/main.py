@@ -54,3 +54,18 @@ def upload(file: UploadFile, user: str = Depends(current_user)):
 
 from quiz import router
 app.include_router(router)
+@app.get("/files")
+def files(user: str = Depends(current_user)):
+    names, start = set(), 0
+    while True:
+        rows = (db.table("chunks").select("file_name").eq("user_id", user)
+                .order("id").range(start, start + 999).execute().data)
+        if not rows:
+            return {"files": sorted(names)}
+        names.update(r["file_name"] for r in rows)
+        start += len(rows)
+
+@app.delete("/files")
+def delete_file(name: str, user: str = Depends(current_user)):
+    db.table("chunks").delete().eq("user_id", user).eq("file_name", name).execute()
+    return {"ok": True}
