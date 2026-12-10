@@ -1,4 +1,4 @@
-import "./globals.css";
+﻿import "./globals.css";
 import Link from "next/link";
 
 export const metadata = { title: "SyllabusGPT" };
@@ -9,7 +9,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body style={{ background: "#f6efdf", color: "#23201a", colorScheme: "light" }}>
         <nav className="mx-auto max-w-2xl px-6 pt-6 flex flex-wrap gap-3">
-          <Link className={link} href="/">Ask</Link>
+          <Link className={link} href="/login">Log in</Link> <Link className={link} href="/">Ask</Link>
           <Link className={link} href="/quiz">Quiz</Link>
           <Link className={link} href="/progress">Progress</Link>
         </nav>
