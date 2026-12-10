@@ -1,11 +1,10 @@
 import json, os
-from fastapi import APIRouter, Header, HTTPException
-from google import genai
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from common import db, embed
+from main import ai, current_user
 
 router = APIRouter()
-ai = genai.Client()
 
 class Topic(BaseModel):
     topic: str
@@ -16,10 +15,6 @@ class Attempt(BaseModel):
     model_answer: str
     answer: str
 
-def check(password):
-    if password != os.environ["APP_PASSWORD"]:
-        raise HTTPException(401, "Wrong password")
-
 def ask_json(prompt):
     reply = ai.models.generate_content(
         model=os.environ["GEMINI_MODEL"], contents=prompt,
@@ -27,10 +22,11 @@ def ask_json(prompt):
     return json.loads(reply.text)
 
 @router.post("/quiz")
-def quiz(body: Topic, x_app_password: str = Header("")):
-    check(x_app_password)
+def quiz(body: Topic, user: str = Depends(current_user)):
     rows = db.rpc("match_chunks", {"query_embedding": embed([body.topic])[0],
-                                   "match_count": 6}).execute().data
+                                   "match_count": 6, "owner": user}).execute().data
+    if not rows:
+        return {"questions": []}
     notes = "\n\n".join(r["content"] for r in rows)
     return {"questions": ask_json(
         "Using only these notes, write up to 5 two-mark exam questions on the topic. "
@@ -38,20 +34,19 @@ def quiz(body: Topic, x_app_password: str = Header("")):
         f'with keys "question" and "model_answer".\nTOPIC: {body.topic}\nNOTES:\n{notes}')}
 
 @router.post("/mark")
-def mark(body: Attempt, x_app_password: str = Header("")):
-    check(x_app_password)
+def mark(body: Attempt, user: str = Depends(current_user)):
     result = ask_json(
         'Mark the student answer out of 2 against the model answer. Return JSON with keys '
         f'"score" (0, 1 or 2) and "feedback" (one sentence).\n{body.model_dump_json()}')
-    db.table("attempts").insert({"topic": body.topic.strip().lower(),
+    db.table("attempts").insert({"user_id": user, "topic": body.topic.strip().lower(),
                                  "score": int(result["score"])}).execute()
     return result
 
 @router.get("/progress")
-def progress(x_app_password: str = Header("")):
-    check(x_app_password)
+def progress(user: str = Depends(current_user)):
     scores = {}
-    for row in db.table("attempts").select("topic,score").execute().data:
+    rows = db.table("attempts").select("topic,score").eq("user_id", user).execute().data
+    for row in rows:
         scores.setdefault(row["topic"], []).append(row["score"])
     topics = [{"topic": t, "percent": round(50 * sum(s) / len(s))} for t, s in scores.items()]
     return {"topics": sorted(topics, key=lambda x: x["percent"])}

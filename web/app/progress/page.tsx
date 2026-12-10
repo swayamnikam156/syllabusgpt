@@ -1,4 +1,5 @@
-"use client";
+﻿"use client";
+import { bearer } from "@/lib/auth";
 import { useState } from "react";
 
 type Topic = { topic: string; percent: number };
@@ -12,7 +13,7 @@ export default function Progress() {
   async function load() {
     setMessage("Loading...");
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/progress`, {
-      headers: { "x-app-password": password },
+      headers: { Authorization: await bearer() },
     }).catch(() => null);
     if (!res?.ok) return setMessage(`Error: ${res?.status ?? "no connection"}`);
     const data = await res.json();
@@ -33,8 +34,6 @@ export default function Progress() {
   return (
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">My progress</h1>
-      <input className={box} type="password" placeholder="Password"
-        value={password} onChange={(e) => setPassword(e.target.value)} />
       <button className={`${box} bg-yellow-300 text-black font-bold`} onClick={load}>Show</button>
       <p>{message}</p>
       {topics.map((t) => (

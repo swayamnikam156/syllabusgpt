@@ -1,4 +1,5 @@
-"use client";
+﻿"use client";
+import { bearer } from "@/lib/auth";
 import { useState } from "react";
 
 type Item = { question: string; model_answer: string; answer?: string; result?: string };
@@ -12,7 +13,7 @@ export default function Quiz() {
   async function post(path: string, body: object) {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-app-password": password },
+      headers: { "Content-Type": "application/json", Authorization: await bearer() },
       body: JSON.stringify(body),
     }).catch(() => null);
     if (res?.ok) return res.json();
@@ -44,8 +45,6 @@ export default function Quiz() {
   return (
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">Practice quiz</h1>
-      <input className={box} type="password" placeholder="Password"
-        value={password} onChange={(e) => setPassword(e.target.value)} />
       <input className={box} placeholder="Topic, for example Lenz law"
         value={topic} onChange={(e) => setTopic(e.target.value)} />
       <button className={button} onClick={start}>Make questions</button>
@@ -62,3 +61,4 @@ export default function Quiz() {
     </main>
   );
 }
+

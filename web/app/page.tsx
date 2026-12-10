@@ -1,4 +1,5 @@
-"use client";
+﻿"use client";
+import { bearer } from "@/lib/auth";
 import { useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -14,7 +15,7 @@ export default function Home() {
     setSources([]);
     const res = await fetch(`${API}/ask`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-app-password": password },
+      headers: { "Content-Type": "application/json", Authorization: await bearer() },
       body: JSON.stringify({ question }),
     }).catch(() => null);
     if (!res?.ok) return setAnswer(`Could not get an answer (${res?.status ?? "no connection"}).`);
@@ -30,7 +31,7 @@ export default function Home() {
     const form = new FormData();
     form.append("file", file);
     const res = await fetch(`${API}/upload`, {
-      method: "POST", headers: { "x-app-password": password }, body: form,
+      method: "POST", headers: { Authorization: await bearer() }, body: form,
     }).catch(() => null);
     setAnswer(res?.ok ? "Uploaded. Ask your question."
       : `Upload failed (${res?.status ?? "no connection"}).`);
@@ -40,8 +41,6 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">SyllabusGPT</h1>
-      <input className={box} type="password" placeholder="Password"
-        value={password} onChange={(e) => setPassword(e.target.value)} />
       <label className={box}>Upload a PDF:{" "}
         <input type="file" accept=".pdf" onChange={(e) => upload(e.target.files?.[0])} />
       </label>
