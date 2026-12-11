@@ -113,3 +113,18 @@ def delete_account(user: str = Depends(current_user)):
 
 
 
+
+class FileName(BaseModel):
+    name: str
+
+@app.post("/summary")
+def summary(body: FileName, user: str = Depends(limited)):
+    rows = (db.table("chunks").select("content,page").eq("user_id", user)
+            .eq("file_name", body.name).order("id").limit(150).execute().data)
+    if not rows:
+        raise HTTPException(404, "File not found")
+    notes = "\n".join(f"[page {r['page']}] {r['content']}" for r in rows)
+    prompt = ("Using only these notes, write short revision points with headings. "
+              f"Give the page number after each point.\n\nNOTES:\n{notes}")
+    reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
+    return {"answer": reply.text, "partial": len(rows) == 150}
