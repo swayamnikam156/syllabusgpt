@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState } from "react";
 import { bearer } from "@/lib/auth";
 
@@ -6,6 +6,7 @@ type Card = { question: string; model_answer: string };
 
 export default function Flashcards() {
   const [topic, setTopic] = useState("");
+  const [subject, setSubject] = useState("");
   const [cards, setCards] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -17,7 +18,7 @@ export default function Flashcards() {
     const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/quiz`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: await bearer() },
-      body: JSON.stringify({ topic }),
+      body: JSON.stringify({ topic, subject }),
     }).catch(() => null);
     if (!res?.ok) return setMessage(`Error: ${res?.status ?? "no connection"}`);
     const data = await res.json();
@@ -37,6 +38,7 @@ export default function Flashcards() {
   return (
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">Flashcards</h1>
+      <select className={box} aria-label="Subject" value={subject} onChange={(e) => setSubject(e.target.value)}><option value="">All subjects</option><option>Physics</option><option>Chemistry</option><option>Maths</option><option>Biology</option><option>General</option></select>
       <input className={box} placeholder="Topic, for example Lenz law"
         value={topic} onChange={(e) => setTopic(e.target.value)} />
       <button className={`${box} bg-yellow-300 font-bold`} onClick={make}>Make cards</button>
