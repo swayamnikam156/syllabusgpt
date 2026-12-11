@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 type Page = { icon: string; title: string; line: string; color: string; steps?: string[] };
 
 const pages: Record<string, Page> = {
-  "/ask": { icon: "💬", title: "Ask your notes", line: "Every answer comes with its source.", color: "#4f46e5" },
   "/quiz": { icon: "🎯", title: "Quiz arena", line: "Test yourself and get marked.", color: "#be185d",
     steps: ["Choose a subject and type a topic.", "Answer in your own words.", "Mark it and compare with the model answer."] },
   "/flashcards": { icon: "🃏", title: "Flashcards", line: "Think first, then tap to check.", color: "#7c3aed",
