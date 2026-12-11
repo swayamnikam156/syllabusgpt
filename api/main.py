@@ -101,7 +101,7 @@ def hint(body: Help, user: str = Depends(limited)):
 @app.get("/history")
 def history(user: str = Depends(current_user)):
     rows = (db.table("history").select("id,question,answer").eq("user_id", user)
-            .order("id", desc=True).limit(30).execute().data)
+            .order("id", desc=True).limit(200).execute().data)
     return {"items": rows}
 
 
@@ -128,3 +128,4 @@ def summary(body: FileName, user: str = Depends(limited)):
               f"Give the page number after each point.\n\nNOTES:\n{notes}")
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     return {"answer": reply.text, "partial": len(rows) == 150}
+

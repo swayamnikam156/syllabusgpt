@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useEffect, useState } from "react";
 import { bearer } from "@/lib/auth";
 
@@ -7,6 +7,7 @@ type Item = { id: number; question: string; answer: string };
 export default function History() {
   const [items, setItems] = useState<Item[]>([]);
   const [message, setMessage] = useState("Loading...");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     async function load() {
@@ -25,7 +26,8 @@ export default function History() {
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">History</h1>
       <p>{message}</p>
-      {items.map((i) => (
+      <input className="border-2 border-black rounded-lg p-3" placeholder="Search your questions" value={search} onChange={(e) => setSearch(e.target.value)} />
+      {items.filter((i) => (i.question + " " + i.answer).toLowerCase().includes(search.toLowerCase())).map((i) => (
         <details key={i.id} className="border-2 border-black rounded-lg p-3">
           <summary className="font-bold">{i.question}</summary>
           <p className="whitespace-pre-wrap pt-2">{i.answer}</p>
