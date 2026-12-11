@@ -4,10 +4,10 @@ import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 
 const groups = [
-  { title: "Study", links: [["/", "Home"], ["/ask", "Workspace"], ["/quiz", "Quiz"],
-    ["/flashcards", "Flashcards"], ["/summary", "Summary"], ["/assignment", "Assignment"]] },
-  { title: "Library", links: [["/files", "Files"], ["/history", "History"], ["/progress", "Progress"]] },
-  { title: "Settings", links: [["/login", "Account"]] },
+  { title: "Study", links: [["/", "🏠 Home"], ["/ask", "💬 Workspace"], ["/quiz", "🎯 Quiz"],
+    ["/flashcards", "🃏 Flashcards"], ["/summary", "📝 Summary"], ["/assignment", "🧩 Assignment"]] },
+  { title: "Library", links: [["/files", "📚 Files"], ["/history", "🕘 History"], ["/progress", "📈 Progress"]] },
+  { title: "Settings", links: [["/login", "👤 Account"]] },
 ];
 
 export default function Nav() {
