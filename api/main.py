@@ -1,6 +1,6 @@
 ﻿import os
 import pymupdf
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, Form
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from pydantic import BaseModel
@@ -25,6 +25,7 @@ def limited(user: str = Depends(current_user)):
     return user
 
 class Question(BaseModel):
+    subject: str = ""
     file: str = ""
     style: str = ""
     question: str
@@ -32,7 +33,7 @@ class Question(BaseModel):
 @app.post("/ask")
 def ask(body: Question, user: str = Depends(limited)):
     rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
+                                   "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
     context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
@@ -46,7 +47,7 @@ def ask(body: Question, user: str = Depends(limited)):
     return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources, "texts": [r["content"] for r in rows]}
 
 @app.post("/upload")
-def upload(file: UploadFile, user: str = Depends(limited)):
+def upload(file: UploadFile, subject: str = Form("General"), user: str = Depends(limited)):
     data = file.file.read(5_000_001)
     if len(data) > 5_000_000:
         raise HTTPException(413, "File must be under 5 MB")
@@ -56,7 +57,7 @@ def upload(file: UploadFile, user: str = Depends(limited)):
         parts = [" ".join(words[i:i + 180]) for i in range(0, len(words), 150)]
         if parts:
             db.table("chunks").insert([
-                {"user_id": user, "file_name": file.filename, "page": number,
+                {"user_id": user, "subject": subject, "file_name": file.filename, "page": number,
                  "content": t, "embedding": v}
                 for t, v in zip(parts, embed(parts))]).execute()
     return {"ok": True}
@@ -85,7 +86,7 @@ class Help(BaseModel):
 @app.post("/hint")
 def hint(body: Help, user: str = Depends(limited)):
     rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user, "only_file": getattr(body, "file", "") or None}).execute().data
+                                   "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
     context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
@@ -109,5 +110,6 @@ def history(user: str = Depends(current_user)):
 def delete_account(user: str = Depends(current_user)):
     db.auth.admin.delete_user(user)
     return {"ok": True}
+
 
 

@@ -9,6 +9,7 @@ export default function Home() {
   const [answer, setAnswer] = useState("");
   const [question, setQuestion] = useState("");
   const [file, setFile] = useState("");
+  const [subject, setSubject] = useState("");
   const [files, setFiles] = useState<string[]>([]);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export default function Home() {
     const res = await fetch(`${API}/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: await bearer() },
-      body: JSON.stringify({ question, style, file }),
+      body: JSON.stringify({ question, style, file, subject }),
     }).catch(() => null);
     if (!res?.ok) return setAnswer(`Could not get an answer (${res?.status ?? "no connection"}).`);
     const data = await res.json();
@@ -42,7 +43,7 @@ export default function Home() {
     setAnswer("Uploading...");
     setSources([]);
     const form = new FormData();
-    form.append("file", file);
+    form.append("file", file); form.append("subject", subject || "General");
     const res = await fetch(`${API}/upload`, {
       method: "POST", headers: { Authorization: await bearer() }, body: form,
     }).catch(() => null);
@@ -54,6 +55,7 @@ export default function Home() {
   return (
     <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
       <h1 className="text-3xl font-serif font-bold">SyllabusGPT</h1>
+      <select className={box} aria-label="Subject" value={subject} onChange={(e) => { setSubject(e.target.value); setFile(""); }}><option value="">All subjects</option><option>Physics</option><option>Chemistry</option><option>Maths</option><option>Biology</option><option>General</option></select>
       <label className={box}>Upload a file:{" "}
         <input type="file" accept=".pdf,.docx,.pptx,.txt,.png,.jpg,.jpeg,.mp3,.wav" onChange={(e) => upload(e.target.files?.[0])} />
       </label>
@@ -67,6 +69,7 @@ export default function Home() {
     </main>
   );
 }
+
 
 
 
