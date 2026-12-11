@@ -1,10 +1,14 @@
 "use client";
 import Link from "next/link";
+import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 
-const links = [["/", "Home"], ["/ask", "Workspace"], ["/progress", "Progress"], ["/quiz", "Quiz"],
-  ["/flashcards", "Cards"], ["/summary", "Summary"], ["/assignment", "Assignment"],
-  ["/files", "Files"], ["/history", "History"], ["/login", "Account"]];
+const groups = [
+  { title: "Study", links: [["/", "Home"], ["/ask", "Workspace"], ["/quiz", "Quiz"],
+    ["/flashcards", "Flashcards"], ["/summary", "Summary"], ["/assignment", "Assignment"]] },
+  { title: "Library", links: [["/files", "Files"], ["/history", "History"], ["/progress", "Progress"]] },
+  { title: "Settings", links: [["/login", "Account"]] },
+];
 
 export default function Nav() {
   const path = usePathname();
@@ -12,8 +16,13 @@ export default function Nav() {
     <header>
       <Link href="/" className="brand">SyllabusGPT</Link>
       <nav>
-        {links.map(([href, name]) => (
-          <Link key={href} href={href} className={path === href ? "active" : ""}>{name}</Link>
+        {groups.map((g) => (
+          <Fragment key={g.title}>
+            <span>{g.title}</span>
+            {g.links.map(([href, name]) => (
+              <Link key={href} href={href} className={path === href ? "active" : ""}>{name}</Link>
+            ))}
+          </Fragment>
         ))}
       </nav>
     </header>
