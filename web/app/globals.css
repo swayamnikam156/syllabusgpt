@@ -23,3 +23,12 @@ main details, main > div { background: #fffdf6; border: 2px solid #23201a; borde
 .bar { height: 14px; border: 2px solid #23201a; border-radius: 8px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: #ffe45c; }
 :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+@media (min-width: 800px) {
+  body { padding-left: 220px; }
+  header {
+    position: fixed; top: 0; bottom: 0; left: 0; width: 220px; max-width: none;
+    margin: 0; padding: 20px 16px; overflow-y: auto; border-right: 2px solid #23201a;
+  }
+  nav { flex-direction: column; flex-wrap: nowrap; border-bottom: 0; }
+}
