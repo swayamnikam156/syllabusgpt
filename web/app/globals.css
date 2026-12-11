@@ -1,26 +1,28 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+:root { color-scheme: light; }
+body { background: #f6efdf; color: #23201a; font-family: var(--sans), sans-serif; }
+header { max-width: 42rem; margin: 0 auto; padding: 24px 24px 0; }
+.brand, h1 { font-family: var(--serif), serif; font-weight: 700; }
+.brand { font-size: 2rem; }
+mark { background: #ffe45c; padding: 0 4px; border-radius: 4px; }
+.tagline { color: #5c5546; margin-bottom: 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 2px solid #23201a; padding-bottom: 16px; }
+nav a { border: 2px solid #23201a; border-radius: 999px; padding: 6px 14px; background: #fffdf7; font-weight: 600; }
+nav a.active { background: #23201a; color: #fffdf7; }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+main input:not([type="file"]), main select, main textarea, main button {
+  border: 2px solid #23201a; border-radius: 12px; background: #fffdf7; padding: 12px 14px;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+main button { cursor: pointer; font-weight: 600; box-shadow: 3px 3px 0 #23201a; }
+main button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #23201a; }
+main button:disabled { opacity: 0.5; cursor: default; }
+main button.bg-yellow-300 { background: #ffe45c; }
+main button.underline { border: 0; background: none; box-shadow: none; padding: 4px; }
+main label { border: 2px dashed #23201a; border-radius: 12px; padding: 14px; }
+main details, main > div, main > p.whitespace-pre-wrap:not(:empty) {
+  background: #fffdf7; border: 2px solid #23201a; border-radius: 14px;
+  padding: 16px; box-shadow: 4px 4px 0 #d8cdb0;
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+progress { accent-color: #e0b800; }
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
