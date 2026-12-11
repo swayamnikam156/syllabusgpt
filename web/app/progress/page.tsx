@@ -1,52 +1,56 @@
-﻿"use client";
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { bearer } from "@/lib/auth";
-import { useState } from "react";
 
 type Topic = { topic: string; percent: number };
 
 export default function Progress() {
-  const [password, setPassword] = useState("");
   const [topics, setTopics] = useState<Topic[]>([]);
   const [exam, setExam] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("Loading...");
 
-  async function load() {
-    setMessage("Loading...");
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/progress`, {
-      headers: { Authorization: await bearer() },
-    }).catch(() => null);
-    if (!res?.ok) return setMessage(`Error: ${res?.status ?? "no connection"}`);
-    const data = await res.json();
-    setTopics(data.topics);
-    setMessage(data.topics.length ? "Weakest topics first" : "Take a quiz first.");
-  }
+  useEffect(() => {
+    setExam(localStorage.getItem("exam") ?? "");
+    (async () => {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/progress`, {
+        headers: { Authorization: await bearer() },
+      }).catch(() => null);
+      if (!res?.ok) return setMessage(res?.status === 401 ? "Please log in (Account)." : "Could not load progress.");
+      const data = await res.json();
+      setTopics(data.topics);
+      setMessage(data.topics.length ? "" : "Take a quiz first.");
+    })();
+  }, []);
 
-  const days = exam ? Math.ceil((new Date(exam).getTime() - Date.now()) / 86400000) : 0;
-  const queue = topics.flatMap((t) => (t.percent < 60 ? [t, t] : [t]));
-  const plan = queue.length
-    ? Array.from({ length: Math.max(0, Math.min(days, 14)) }, (_, i) => ({
-        date: new Date(Date.now() + i * 86400000).toDateString(),
-        topic: queue[i % queue.length].topic,
-      }))
-    : [];
+  const days = exam ? Math.max(0, Math.ceil((new Date(exam).getTime() - Date.now()) / 86400000)) : null;
+  const average = topics.length ? Math.round(topics.reduce((a, t) => a + t.percent, 0) / topics.length) : 0;
+  const stats = [[days === null ? "–" : String(days), "days until your exam"],
+    [String(topics.length), "topics practised"], [`${average}%`, "practice average"]];
 
-  const box = "border-2 border-gray-500 rounded-lg p-3";
   return (
-    <main className="mx-auto max-w-2xl p-6 flex flex-col gap-4">
-      <h1 className="text-3xl font-serif font-bold">My progress</h1>
-      <button className={`${box} bg-yellow-300 text-black font-bold`} onClick={load}>Show</button>
+    <main className="wide">
+      <h1 className="text-3xl">Your progress</h1>
       <p>{message}</p>
-      {topics.map((t) => (
-        <div key={t.topic}>
-          <p>{t.topic}: {t.percent}%</p>
-          <progress className="w-full" max={100} value={t.percent} />
-        </div>
-      ))}
-      <label className={box}>Exam date:{" "}
-        <input type="date" value={exam} onChange={(e) => setExam(e.target.value)} />
-      </label>
-      {days > 0 && <p className="font-bold">{days} days left</p>}
-      {plan.map((p) => <p key={p.date}>{p.date}: revise {p.topic}</p>)}
+      <section className="row">
+        {stats.map(([n, label]) => <article key={label} className="card"><span className="big">{n}</span>{label}</article>)}
+      </section>
+      <section className="row">
+        <article className="card">
+          <h2 className="text-2xl">Weak topics</h2>
+          {topics.slice(0, 6).map((t) => (
+            <div key={t.topic}><p>{t.topic}: {t.percent}%</p><div className="bar"><i style={{ width: `${t.percent}%` }} /></div></div>
+          ))}
+        </article>
+        <article className="card">
+          <h2 className="text-2xl">Today’s plan</h2>
+          <label>Exam date: <input type="date" value={exam}
+            onChange={(e) => { setExam(e.target.value); localStorage.setItem("exam", e.target.value); }} /></label>
+          {topics.slice(0, 2).map((t) => <p key={t.topic}>Revise {t.topic}</p>)}
+          <p>Take a short quiz and review your mistakes.</p>
+          <Link href="/quiz" className="btn yellow">Start quiz</Link>
+        </article>
+      </section>
     </main>
   );
 }

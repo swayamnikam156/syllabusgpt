@@ -1,28 +1,25 @@
 @import "tailwindcss";
-
 :root { color-scheme: light; }
 body { background: #f6efdf; color: #23201a; font-family: var(--sans), sans-serif; }
-header { max-width: 42rem; margin: 0 auto; padding: 24px 24px 0; }
-.brand, h1 { font-family: var(--serif), serif; font-weight: 700; }
-.brand { font-size: 2rem; }
-mark { background: #ffe45c; padding: 0 4px; border-radius: 4px; }
-.tagline { color: #5c5546; margin-bottom: 14px; }
-nav { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 2px solid #23201a; padding-bottom: 16px; }
-nav a { border: 2px solid #23201a; border-radius: 999px; padding: 6px 14px; background: #fffdf7; font-weight: 600; }
-nav a.active { background: #23201a; color: #fffdf7; }
-
-main input:not([type="file"]), main select, main textarea, main button {
-  border: 2px solid #23201a; border-radius: 12px; background: #fffdf7; padding: 12px 14px;
-}
-main button { cursor: pointer; font-weight: 600; box-shadow: 3px 3px 0 #23201a; }
-main button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #23201a; }
-main button:disabled { opacity: 0.5; cursor: default; }
-main button.bg-yellow-300 { background: #ffe45c; }
-main button.underline { border: 0; background: none; box-shadow: none; padding: 4px; }
-main label { border: 2px dashed #23201a; border-radius: 12px; padding: 14px; }
-main details, main > div, main > p.whitespace-pre-wrap:not(:empty) {
-  background: #fffdf7; border: 2px solid #23201a; border-radius: 14px;
-  padding: 16px; box-shadow: 4px 4px 0 #d8cdb0;
-}
-progress { accent-color: #e0b800; }
+header { max-width: 1200px; margin: 0 auto; padding: 20px 24px 0; }
+.brand, h1, h2, h3 { font-family: var(--serif), serif; font-weight: 700; }
+.brand { font-size: 1.7rem; }
+.note { font-family: var(--hand), cursive; font-size: 1.4rem; color: #5c5546; }
+mark { background: #ffe45c; padding: 0 4px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 2px solid #23201a; padding: 12px 0 16px; }
+nav a, .btn { display: inline-block; border: 2px solid #23201a; border-radius: 8px; padding: 8px 16px; background: #fffdf6; font-weight: 600; }
+nav a.active, .btn.yellow { background: #ffe45c; }
+main input:not([type="file"]), main select, main textarea, main button { border: 2px solid #23201a; border-radius: 8px; background: #fffdf6; padding: 10px 14px; min-width: 0; }
+main button { cursor: pointer; font-weight: 600; }
+main button.bg-yellow-300, main button.yellow { background: #ffe45c; }
+main button.underline { border: 0; background: none; padding: 4px; }
+main details, main > div { background: #fffdf6; border: 2px solid #23201a; border-radius: 10px; padding: 14px; }
+.wide { max-width: 1200px; margin: 0 auto; padding: 28px 24px; display: flex; flex-direction: column; gap: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
+.card { background: #fffdf6; border: 2px solid #23201a; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.side { flex: 1 1 210px; } .chat { flex: 3 1 440px; min-height: 520px; }
+.shadow-ink { box-shadow: 6px 6px 0 #23201a; }
+.big { font-family: var(--serif), serif; font-size: 2.6rem; font-weight: 700; }
+.bar { height: 14px; border: 2px solid #23201a; border-radius: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #ffe45c; }
 :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }

@@ -2,16 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const links = [["/", "Ask"], ["/files", "Files"], ["/summary", "Summary"],
-  ["/flashcards", "Cards"], ["/quiz", "Quiz"], ["/assignment", "Assignment"],
-  ["/progress", "Progress"], ["/history", "History"], ["/login", "Account"]];
+const links = [["/", "Home"], ["/ask", "Workspace"], ["/progress", "Progress"], ["/quiz", "Quiz"],
+  ["/flashcards", "Cards"], ["/summary", "Summary"], ["/assignment", "Assignment"],
+  ["/files", "Files"], ["/history", "History"], ["/login", "Account"]];
 
 export default function Nav() {
   const path = usePathname();
   return (
     <header>
-      <Link href="/" className="brand">Syllabus<mark>GPT</mark></Link>
-      <p className="tagline">Ask your own notes.</p>
+      <Link href="/" className="brand">SyllabusGPT</Link>
       <nav>
         {links.map(([href, name]) => (
           <Link key={href} href={href} className={path === href ? "active" : ""}>{name}</Link>
