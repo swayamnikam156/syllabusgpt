@@ -11,6 +11,7 @@ export const metadata = {
   title: "SyllabusGPT: AI exam tutor that answers from your own notes",
   description: "Upload your syllabus, textbooks and notes. SyllabusGPT answers only from them and shows the file and page for every answer. Quizzes, flashcards and revision plans included.",
   applicationName: "SyllabusGPT",
+  verification: { google: "r8T-3jnJeSKuRVL1PCR1EKgWjUnjJAfTk0hrS2vJ-Mo" },
   alternates: { canonical: "/" },
   openGraph: {
     title: "SyllabusGPT",
@@ -27,4 +28,5 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+
 
