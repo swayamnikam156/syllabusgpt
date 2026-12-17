@@ -32,7 +32,7 @@ class Question(BaseModel):
 
 @app.post("/ask")
 def ask(body: Question, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
+    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question], "RETRIEVAL_QUERY")[0],
                                    "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
@@ -85,7 +85,7 @@ class Help(BaseModel):
 
 @app.post("/hint")
 def hint(body: Help, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
+    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question], "RETRIEVAL_QUERY")[0],
                                    "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
     if not rows:
         return {"answer": NOT_FOUND, "sources": []}
@@ -128,4 +128,5 @@ def summary(body: FileName, user: str = Depends(limited)):
               f"Give the page number after each point.\n\nNOTES:\n{notes}")
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     return {"answer": reply.text, "partial": len(rows) == 150}
+
 

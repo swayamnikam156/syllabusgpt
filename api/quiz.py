@@ -24,7 +24,7 @@ def ask_json(prompt):
 
 @router.post("/quiz")
 def quiz(body: Topic, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_text": body.topic, "query_embedding": embed([body.topic])[0],
+    rows = db.rpc("match_chunks", {"query_text": body.topic, "query_embedding": embed([body.topic], "RETRIEVAL_QUERY")[0],
                                    "match_count": 6, "owner": user, "only_subject": body.subject or None}).execute().data
     if not rows:
         return {"questions": []}
@@ -51,5 +51,6 @@ def progress(user: str = Depends(current_user)):
         scores.setdefault(row["topic"], []).append(row["score"])
     topics = [{"topic": t, "percent": round(50 * sum(s) / len(s))} for t, s in scores.items()]
     return {"topics": sorted(topics, key=lambda x: x["percent"])}
+
 
 
