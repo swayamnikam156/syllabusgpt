@@ -1,4 +1,4 @@
-import "./globals.css";
+﻿import "./globals.css";
 import { Inter, Manrope } from "next/font/google";
 import Nav from "./nav";
 import Shell from "./shell";
@@ -6,7 +6,19 @@ import Shell from "./shell";
 const sans = Inter({ subsets: ["latin"], variable: "--sans" });
 const head = Manrope({ subsets: ["latin"], variable: "--head" });
 
-export const metadata = { title: "SyllabusGPT" };
+export const metadata = {
+  metadataBase: new URL("https://syllabusgpt-drab.vercel.app"),
+  title: "SyllabusGPT: AI exam tutor that answers from your own notes",
+  description: "Upload your syllabus, textbooks and notes. SyllabusGPT answers only from them and shows the file and page for every answer. Quizzes, flashcards and revision plans included.",
+  applicationName: "SyllabusGPT",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "SyllabusGPT",
+    description: "Stop asking the internet. Ask your own notes.",
+    siteName: "SyllabusGPT",
+    type: "website",
+  },
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,3 +27,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+
