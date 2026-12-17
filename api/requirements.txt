@@ -3,6 +3,7 @@ uvicorn[standard]
 pymupdf
 supabase
 google-genai
+fastembed
 python-dotenv
 python-multipart
 python-docx
