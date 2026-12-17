@@ -1,103 +1,147 @@
-﻿import os
-import pymupdf
-from fastapi import Depends, FastAPI, Header, HTTPException, UploadFile, Form
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from pydantic import BaseModel
+
 from common import db, embed
 from readers import read_pages
 
 NOT_FOUND = "I could not find this in your material."
+MAX_CHUNKS = 1500
+
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origins=[os.environ["WEB_URL"]],
                    allow_methods=["*"], allow_headers=["*"])
 ai = genai.Client()
 
+_tokens = {}    # login token -> (user id, expiry time)
+_answers = {}   # (user, question, style, file, subject) -> (expiry time, reply)
+
+
 def current_user(authorization: str = Header("")):
+    token = authorization.removeprefix("Bearer ")
+    hit = _tokens.get(token)
+    if hit and hit[1] > time.time():
+        return hit[0]
     try:
-        return db.auth.get_user(authorization.removeprefix("Bearer ")).user.id
+        user = db.auth.get_user(token).user.id
     except Exception:
         raise HTTPException(401, "Please log in")
-
-def limited(user: str = Depends(current_user)):
-    if not db.rpc("use_quota", {"owner": user, "max_use": 20}).execute().data:
-        raise HTTPException(429, "Daily limit reached")
+    now = time.time()
+    for old in [t for t, (_, end) in _tokens.items() if end < now]:
+        del _tokens[old]
+    _tokens[token] = (user, now + 120)
     return user
 
+
+def use_quota(user):
+    if not db.rpc("use_quota", {"owner": user, "max_use": 20}).execute().data:
+        raise HTTPException(429, "Daily limit reached")
+
+
+def limited(user: str = Depends(current_user)):
+    use_quota(user)
+    return user
+
+
+def forget(user):
+    for key in [k for k in _answers if k[0] == user]:
+        del _answers[key]
+
+
+@app.get("/health")
+def health():
+    try:
+        db.table("usage").select("user_id").limit(1).execute()
+    except Exception:
+        pass
+    return {"ok": True}
+
+
 class Question(BaseModel):
-    subject: str = ""
-    file: str = ""
-    style: str = ""
     question: str
+    style: str = ""
+    file: str = ""
+    subject: str = ""
+
 
 @app.post("/ask")
-def ask(body: Question, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
+def ask(body: Question, user: str = Depends(current_user)):
+    key = (user, body.question.strip().lower(), body.style, body.file, body.subject)
+    hit = _answers.get(key)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    use_quota(user)
+    rows = db.rpc("match_chunks", {
+        "query_embedding": embed([body.question], "RETRIEVAL_QUERY")[0],
+        "query_text": body.question, "match_count": 6, "owner": user,
+        "only_file": body.file or None, "only_subject": body.subject or None}).execute().data
     if not rows:
-        return {"answer": NOT_FOUND, "sources": []}
+        return {"answer": NOT_FOUND, "sources": [], "texts": []}
     context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
     prompt = ("Use ONLY the notes below, never your own knowledge. "
               f"If they do not contain the answer, reply with only: {NOT_FOUND}\n"
               "Otherwise answer in exam style and cite the note number like [1].\n\n"
               f"NOTES:\n{context}\n\nQUESTION: {body.question}\nSTYLE: {body.style}")
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
-    sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
-    db.table("history").insert({"user_id": user, "question": body.question, "answer": reply.text}).execute()
-    return {"answer": reply.text, "sources": [] if NOT_FOUND in reply.text else sources, "texts": [r["content"] for r in rows]}
+    found = NOT_FOUND not in reply.text
+    result = {"answer": reply.text,
+              "sources": [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)] if found else [],
+              "texts": [r["content"] for r in rows] if found else []}
+    try:
+        db.table("history").insert({"user_id": user, "question": body.question,
+                                    "answer": reply.text}).execute()
+    except Exception:
+        pass
+    _answers[key] = (time.time() + 3600, result)
+    return result
+
 
 @app.post("/upload")
 def upload(file: UploadFile, subject: str = Form("General"), user: str = Depends(limited)):
     data = file.file.read(5_000_001)
     if len(data) > 5_000_000:
         raise HTTPException(413, "File must be under 5 MB")
+    parts, numbers = [], []
+    for number, text in read_pages(data, file.filename):
+        words = text.split()
+        for start in range(0, len(words), 150):
+            parts.append(" ".join(words[start:start + 180]))
+            numbers.append(number)
+    if len(parts) > MAX_CHUNKS:
+        raise HTTPException(413, "This file is too large for the free plan")
+    if parts:
+        batches = [parts[i:i + 50] for i in range(0, len(parts), 50)]
+        with ThreadPoolExecutor(4) as pool:
+            vectors = [v for batch in pool.map(embed, batches) for v in batch]
+    else:
+        vectors = []
     db.table("chunks").delete().eq("user_id", user).eq("file_name", file.filename).execute()
-    for number, page in read_pages(data, file.filename):
-        words = page.split()
-        parts = [" ".join(words[i:i + 180]) for i in range(0, len(words), 150)]
-        if parts:
-            db.table("chunks").insert([
-                {"user_id": user, "subject": subject, "file_name": file.filename, "page": number,
-                 "content": t, "embedding": v}
-                for t, v in zip(parts, embed(parts))]).execute()
-    return {"ok": True}
+    rows = [{"user_id": user, "subject": subject, "file_name": file.filename, "page": n,
+             "content": t, "embedding": v} for t, n, v in zip(parts, numbers, vectors)]
+    for i in range(0, len(rows), 100):
+        db.table("chunks").insert(rows[i:i + 100]).execute()
+    forget(user)
+    return {"ok": True, "chunks": len(rows)}
 
-from quiz import router
-app.include_router(router)
+
 @app.get("/files")
 def files(user: str = Depends(current_user)):
-    names, start = set(), 0
-    while True:
-        rows = (db.table("chunks").select("file_name").eq("user_id", user)
-                .order("id").range(start, start + 999).execute().data)
-        if not rows:
-            return {"files": sorted(names)}
-        names.update(r["file_name"] for r in rows)
-        start += len(rows)
+    rows = db.rpc("my_files", {"owner": user}).execute().data
+    return {"files": [r["file_name"] for r in rows]}
+
 
 @app.delete("/files")
 def delete_file(name: str, user: str = Depends(current_user)):
     db.table("chunks").delete().eq("user_id", user).eq("file_name", name).execute()
+    forget(user)
     return {"ok": True}
-class Help(BaseModel):
-    question: str
-    draft: str = ""
 
-@app.post("/hint")
-def hint(body: Help, user: str = Depends(limited)):
-    rows = db.rpc("match_chunks", {"query_text": body.question, "query_embedding": embed([body.question])[0],
-                                   "match_count": 6, "owner": user, "only_subject": getattr(body, "subject", "") or None, "only_file": getattr(body, "file", "") or None}).execute().data
-    if not rows:
-        return {"answer": NOT_FOUND, "sources": []}
-    context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
-    task = ("List missing points and claims the notes do not support. Do not rewrite the draft."
-            if body.draft.strip() else
-            "Give 3 to 5 step-by-step hints. Never write the final answer.")
-    prompt = (f"Use only the notes below. Cite note numbers like [1]. {task}\n\n"
-              f"NOTES:\n{context}\n\nQUESTION: {body.question}\nDRAFT: {body.draft}")
-    reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
-    sources = [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]
-    return {"answer": reply.text, "sources": sources}
+
 @app.get("/history")
 def history(user: str = Depends(current_user)):
     rows = (db.table("history").select("id,question,answer").eq("user_id", user)
@@ -105,17 +149,9 @@ def history(user: str = Depends(current_user)):
     return {"items": rows}
 
 
-
-@app.delete("/account")
-def delete_account(user: str = Depends(current_user)):
-    db.auth.admin.delete_user(user)
-    return {"ok": True}
-
-
-
-
 class FileName(BaseModel):
     name: str
+
 
 @app.post("/summary")
 def summary(body: FileName, user: str = Depends(limited)):
@@ -129,3 +165,36 @@ def summary(body: FileName, user: str = Depends(limited)):
     reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
     return {"answer": reply.text, "partial": len(rows) == 150}
 
+
+class Help(BaseModel):
+    question: str
+    draft: str = ""
+
+
+@app.post("/hint")
+def hint(body: Help, user: str = Depends(limited)):
+    rows = db.rpc("match_chunks", {
+        "query_embedding": embed([body.question], "RETRIEVAL_QUERY")[0],
+        "query_text": body.question, "match_count": 6, "owner": user}).execute().data
+    if not rows:
+        return {"answer": NOT_FOUND, "sources": []}
+    context = "\n\n".join(f"[{i}] {r['content']}" for i, r in enumerate(rows, 1))
+    task = ("List missing points and claims the notes do not support. Do not rewrite the draft."
+            if body.draft.strip() else
+            "Give 3 to 5 step-by-step hints. Never write the final answer.")
+    prompt = (f"Use only the notes below. Cite note numbers like [1]. {task}\n\n"
+              f"NOTES:\n{context}\n\nQUESTION: {body.question}\nDRAFT: {body.draft}")
+    reply = ai.models.generate_content(model=os.environ["GEMINI_MODEL"], contents=prompt)
+    return {"answer": reply.text,
+            "sources": [f"[{i}] {r['file_name']}, page {r['page']}" for i, r in enumerate(rows, 1)]}
+
+
+@app.delete("/account")
+def delete_account(user: str = Depends(current_user)):
+    db.auth.admin.delete_user(user)
+    forget(user)
+    return {"ok": True}
+
+
+from quiz import router  # noqa: E402
+app.include_router(router)
