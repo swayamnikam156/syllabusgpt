@@ -12,8 +12,8 @@ from common import db, embed
 from readers import read_pages
 
 NOT_FOUND = "I could not find this in your material."
-MAX_CHUNKS = 500
-CHUNK_WORDS, STEP_WORDS = 500, 450
+MAX_CHUNKS = 600
+CHUNK_WORDS, STEP_WORDS = 300, 250
 
 app = FastAPI()
 @app.middleware("http")
@@ -140,7 +140,8 @@ def process(user, subject, name, data):
         forget(user)
         job["state"] = "done"
     except Exception as error:
-        job["state"], job["message"] = "error", f"Upload failed: {str(error)[:120]}"
+        why = re.search(r"quotaId': '([^']+)'", str(error))
+        job["state"], job["message"] = "error", "Upload failed: " + (("Google limit " + why.group(1)) if why else str(error)[:120])
     job["time"] = time.time()
 
 
@@ -234,5 +235,6 @@ def delete_account(user: str = Depends(current_user)):
 
 from quiz import router  # noqa: E402
 app.include_router(router)
+
 
 

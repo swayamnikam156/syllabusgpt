@@ -13,7 +13,7 @@ load_dotenv()
 db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 _client = genai.Client()
 MODEL = os.environ.get("EMBED_MODEL", "gemini-embedding-001")
-LIMIT_DOCS = int(os.environ.get("EMBED_PER_MIN", "85"))   # free tier allows 100 a minute
+LIMIT_DOCS = int(os.environ.get("EMBED_PER_MIN", "40"))   # free tier allows 100 a minute
 LIMIT_QUERY = 95
 
 _lock = threading.Lock()
@@ -52,11 +52,12 @@ def embed(texts, kind="RETRIEVAL_DOCUMENT", progress=None):
                 break
             except Exception as error:
                 busy = "429" in str(error) or "503" in str(error)
-                if attempt == 3 or not busy:
+                if attempt == 3 or not busy or "PerDay" in str(error):
                     raise
                 time.sleep(60 if "429" in str(error) else 3)
         vectors += [_unit(e.values) for e in reply.embeddings]
         if progress:
             progress(len(vectors))
     return vectors
+
 
