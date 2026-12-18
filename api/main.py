@@ -1,9 +1,10 @@
+import logging
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import Depends, FastAPI, Form, Header, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from google import genai
 from pydantic import BaseModel
 
@@ -11,14 +12,28 @@ from common import db, embed
 from readers import read_pages
 
 NOT_FOUND = "I could not find this in your material."
-MAX_CHUNKS = 1500
+MAX_CHUNKS = 600
+CHUNK_WORDS, STEP_WORDS = 300, 250
 
 app = FastAPI()
+@app.middleware("http")
+async def catch_errors(request, call_next):
+    """Turn crashes into readable errors, so the browser does not just say 'no connection'."""
+    try:
+        return await call_next(request)
+    except Exception as error:
+        logging.exception("Request failed")
+        busy = "429" in str(error) or "503" in str(error) or "RESOURCE_EXHAUSTED" in str(error)
+        return JSONResponse({"detail": "AI busy" if busy else "Server error"},
+                            status_code=503 if busy else 500)
+
+
 app.add_middleware(CORSMiddleware, allow_origins=[os.environ["WEB_URL"]],
                    allow_methods=["*"], allow_headers=["*"])
 ai = genai.Client()
 
 _tokens = {}    # login token -> (user id, expiry time)
+_jobs = {}      # (user, file name) -> upload progress
 _answers = {}   # (user, question, style, file, subject) -> (expiry time, reply)
 
 
@@ -101,32 +116,52 @@ def ask(body: Question, user: str = Depends(current_user)):
     return result
 
 
+def process(user, subject, name, data):
+    job = _jobs[(user, name)]
+    try:
+        parts, numbers = [], []
+        for number, text in read_pages(data, name):
+            words = text.split()
+            for begin in range(0, len(words), STEP_WORDS):
+                parts.append(" ".join(words[begin:begin + CHUNK_WORDS]))
+                numbers.append(number)
+        if not parts:
+            raise ValueError("No readable text was found in this file")
+        if len(parts) > MAX_CHUNKS:
+            raise ValueError("This file is too large for the free plan")
+        job["total"] = len(parts)
+        vectors = embed(parts, progress=lambda n: job.update(done=n))
+        db.table("chunks").delete().eq("user_id", user).eq("file_name", name).execute()
+        rows = [{"user_id": user, "subject": subject, "file_name": name, "page": n,
+                 "content": t, "embedding": v} for t, n, v in zip(parts, numbers, vectors)]
+        for i in range(0, len(rows), 100):
+            db.table("chunks").insert(rows[i:i + 100]).execute()
+        forget(user)
+        job["state"] = "done"
+    except Exception as error:
+        job["state"], job["message"] = "error", f"Upload failed: {str(error)[:120]}"
+    job["time"] = time.time()
+
+
 @app.post("/upload")
-def upload(file: UploadFile, subject: str = Form("General"), user: str = Depends(limited)):
+def upload(file: UploadFile, background: BackgroundTasks, subject: str = Form("General"),
+           user: str = Depends(limited)):
     data = file.file.read(5_000_001)
     if len(data) > 5_000_000:
         raise HTTPException(413, "File must be under 5 MB")
-    parts, numbers = [], []
-    for number, text in read_pages(data, file.filename):
-        words = text.split()
-        for start in range(0, len(words), 150):
-            parts.append(" ".join(words[start:start + 180]))
-            numbers.append(number)
-    if len(parts) > MAX_CHUNKS:
-        raise HTTPException(413, "This file is too large for the free plan")
-    if parts:
-        batches = [parts[i:i + 50] for i in range(0, len(parts), 50)]
-        with ThreadPoolExecutor(4) as pool:
-            vectors = [v for batch in pool.map(embed, batches) for v in batch]
-    else:
-        vectors = []
-    db.table("chunks").delete().eq("user_id", user).eq("file_name", file.filename).execute()
-    rows = [{"user_id": user, "subject": subject, "file_name": file.filename, "page": n,
-             "content": t, "embedding": v} for t, n, v in zip(parts, numbers, vectors)]
-    for i in range(0, len(rows), 100):
-        db.table("chunks").insert(rows[i:i + 100]).execute()
-    forget(user)
-    return {"ok": True, "chunks": len(rows)}
+    _jobs[(user, file.filename)] = {"state": "working", "done": 0, "total": 0,
+                                    "message": "", "time": time.time()}
+    background.add_task(process, user, subject, file.filename, data)
+    return {"ok": True}
+
+
+@app.get("/jobs")
+def jobs(user: str = Depends(current_user)):
+    now = time.time()
+    for key in [k for k, j in _jobs.items() if j["state"] != "working" and j["time"] < now - 600]:
+        del _jobs[key]
+    return {"jobs": [{"name": k[1], **{f: j[f] for f in ("state", "done", "total", "message")}}
+                     for k, j in _jobs.items() if k[0] == user]}
 
 
 @app.get("/files")

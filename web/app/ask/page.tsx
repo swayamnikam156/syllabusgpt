@@ -17,7 +17,10 @@ export default function Workspace() {
   const [pick, setPick] = useState(0);
 
   const problem = (code?: number) => code === 401 ? "Please log in (Account)."
-    : code === 429 ? "Daily limit reached." : `Something went wrong (${code ?? "no connection"}).`;
+    : code === 429 ? "Daily limit reached."
+    : code === 503 ? "The AI is busy or out of free quota. Please try again in a minute."
+    : code === 500 ? "Server error. Please try again."
+    : `Something went wrong (${code ?? "no connection"}).`;
 
   async function loadFiles() {
     const res = await fetch(`${API}/files`, { headers: { Authorization: await bearer() } }).catch(() => null);
@@ -35,8 +38,18 @@ export default function Workspace() {
     const res = await fetch(`${API}/upload`, {
       method: "POST", headers: { Authorization: await bearer() }, body: form,
     }).catch(() => null);
-    setStatus(res?.ok ? "Uploaded." : problem(res?.status));
-    if (res?.ok) loadFiles();
+    if (!res?.ok) return setStatus(problem(res?.status));
+    setStatus("Reading file...");
+    for (let i = 0; i < 400; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const poll = await fetch(`${API}/jobs`, { headers: { Authorization: await bearer() } }).catch(() => null);
+      if (!poll?.ok) continue;
+      const job = (await poll.json()).jobs.find((j: { name: string }) => j.name === f.name);
+      if (!job) return setStatus("Status lost. Check Files in a minute.");
+      if (job.state === "done") { setStatus("Uploaded."); return loadFiles(); }
+      if (job.state === "error") return setStatus(job.message);
+      setStatus(job.total ? `Processing ${job.done} of ${job.total}...` : "Reading file...");
+    }
   }
 
   async function ask() {
