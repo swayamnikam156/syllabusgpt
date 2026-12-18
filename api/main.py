@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 import os
 import time
 
@@ -12,8 +12,8 @@ from common import db, embed
 from readers import read_pages
 
 NOT_FOUND = "I could not find this in your material."
-MAX_CHUNKS = 600
-CHUNK_WORDS, STEP_WORDS = 300, 250
+MAX_CHUNKS = 500
+CHUNK_WORDS, STEP_WORDS = 500, 450
 
 app = FastAPI()
 @app.middleware("http")
@@ -112,7 +112,8 @@ def ask(body: Question, user: str = Depends(current_user)):
                                     "answer": reply.text}).execute()
     except Exception:
         pass
-    _answers[key] = (time.time() + 3600, result)
+    if found:
+        _answers[key] = (time.time() + 3600, result)
     return result
 
 
@@ -233,3 +234,5 @@ def delete_account(user: str = Depends(current_user)):
 
 from quiz import router  # noqa: E402
 app.include_router(router)
+
+

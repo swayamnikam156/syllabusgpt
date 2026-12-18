@@ -1,4 +1,4 @@
-import collections
+﻿import collections
 import math
 import os
 import threading
@@ -13,7 +13,7 @@ load_dotenv()
 db = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 _client = genai.Client()
 MODEL = os.environ.get("EMBED_MODEL", "gemini-embedding-001")
-LIMIT_DOCS = int(os.environ.get("EMBED_PER_MIN", "75"))   # free tier allows 100 a minute
+LIMIT_DOCS = int(os.environ.get("EMBED_PER_MIN", "85"))   # free tier allows 100 a minute
 LIMIT_QUERY = 95
 
 _lock = threading.Lock()
@@ -59,3 +59,4 @@ def embed(texts, kind="RETRIEVAL_DOCUMENT", progress=None):
         if progress:
             progress(len(vectors))
     return vectors
+
